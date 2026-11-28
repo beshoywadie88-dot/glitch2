@@ -2,6 +2,9 @@
 <html lang="ar" dir="rtl" class="dark">
 <head>
     <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#7c3aed">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>جليتش بلايستيشن وكافيه - نظام الحضور والمرتبات</title>
@@ -40,6 +43,11 @@
 
     <!-- html2pdf.js for Direct PDF Export with Full Arabic RTL Support -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <!-- Firebase SDKs (App, Auth, Realtime Database) -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 
     <style>
         body {
@@ -97,8 +105,45 @@
 </head>
 <body class="bg-gray-100 dark:bg-glitch-darkBg text-gray-800 dark:text-gray-100 min-h-screen flex flex-col pb-10">
 
+    <!-- Login Gate Screen (Firebase Authentication) -->
+    <div id="authGateModal" class="fixed inset-0 z-50 bg-gray-950/95 backdrop-blur-md flex items-center justify-center p-4 no-print">
+        <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-3xl max-w-md w-full p-7 shadow-2xl space-y-5">
+            <div class="text-center space-y-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-tr from-glitch-purple via-glitch-pink to-glitch-neon flex items-center justify-center text-white text-3xl shadow-lg shadow-glitch-purple/30">
+                    <i class="fa-solid fa-gamepad"></i>
+                </div>
+                <h2 class="text-xl font-black bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent">
+                    جليتش بلايستيشن وكافيه
+                </h2>
+                <p class="text-xs text-gray-500 dark:text-gray-400 font-semibold">سجّل الدخول لمزامنة البيانات عبر اللابتوب والتابلت والموبايل</p>
+            </div>
+
+            <form id="firebaseLoginForm" onsubmit="handleFirebaseLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">البريد الإلكتروني</label>
+                    <input type="email" id="authEmailInput" value="admin@glitch.com" required autocomplete="username"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold mb-1 text-gray-600 dark:text-gray-300">كلمة المرور</label>
+                    <input type="password" id="authPasswordInput" required autocomplete="current-password" placeholder="••••••••"
+                        class="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:ring-2 focus:ring-glitch-purple focus:outline-none">
+                </div>
+
+                <div id="authErrorBox" class="hidden text-xs font-bold text-rose-500 bg-rose-500/10 border border-rose-500/30 p-3 rounded-xl"></div>
+
+                <button type="submit" id="authSubmitBtn"
+                    class="w-full py-3 rounded-xl text-sm font-black bg-gradient-to-r from-glitch-purple to-glitch-pink text-white hover:opacity-95 shadow-lg transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>تسجيل الدخول والمزامنة</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notification Banner (Replaces native alert) -->
-    <div id="toastBanner" class="fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+    <div id="toastBanner" class="fixed bottom-5 left-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0 no-print">
         <div id="toastContent" class="px-5 py-3.5 rounded-2xl shadow-2xl border flex items-center gap-3 text-sm font-bold bg-white dark:bg-glitch-darkCard border-glitch-purple text-gray-800 dark:text-white">
             <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-500 text-lg"></i>
             <span id="toastMessage">تمت العملية بنجاح</span>
@@ -106,7 +151,7 @@
     </div>
 
     <!-- Custom Confirmation Modal (Replaces native confirm) -->
-    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 no-print">
         <div class="bg-white dark:bg-glitch-darkCard border border-gray-200 dark:border-glitch-darkBorder rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div class="flex items-center gap-3 text-rose-500">
                 <div class="w-10 h-10 rounded-xl bg-rose-500/10 flex items-center justify-center text-xl">
@@ -123,7 +168,7 @@
     </div>
 
     <!-- Header & Navigation Bar -->
-    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md">
+    <header class="bg-white dark:bg-glitch-darkCard border-b border-gray-200 dark:border-glitch-darkBorder sticky top-0 z-30 shadow-md no-print">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-20">
             <!-- Brand Logo / Title -->
             <div class="flex items-center gap-3">
@@ -134,15 +179,24 @@
                     <h1 class="text-xl sm:text-2xl font-black tracking-wide bg-gradient-to-r from-glitch-purple via-glitch-pink to-glitch-neon bg-clip-text text-transparent">
                         جليتش بلايستيشن وكافيه
                     </h1>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 font-medium">Glitch PlayStation & Cafe Management System</p>
+                    <div class="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 font-medium">
+                        <span class="hidden sm:inline">Glitch PlayStation & Cafe Management System</span>
+                        <span id="cloudSyncBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/10 text-amber-500 border border-amber-500/20">
+                            <i class="fa-solid fa-cloud"></i> في انتظار الدخول
+                        </span>
+                    </div>
                 </div>
             </div>
 
             <!-- Theme Toggle & Quick Actions -->
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 sm:gap-3">
                 <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-amber-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition flex items-center gap-2 text-sm font-semibold">
                     <i id="themeIcon" class="fa-solid fa-moon"></i>
                     <span id="themeText" class="hidden sm:inline">الوضع الليلي</span>
+                </button>
+                <button id="logoutBtn" onclick="handleFirebaseLogout()" class="hidden px-3 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-500 hover:bg-rose-600 hover:text-white transition flex items-center gap-1.5 text-xs font-bold">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                    <span class="hidden sm:inline">خروج</span>
                 </button>
             </div>
         </div>
@@ -230,9 +284,7 @@
                                 <th class="p-3 text-center">إجراءات</th>
                             </tr>
                         </thead>
-                        <tbody id="employeesTableBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder">
-                            <!-- Populated dynamically -->
-                        </tbody>
+                        <tbody id="employeesTableBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder"></tbody>
                     </table>
                 </div>
             </div>
@@ -247,25 +299,16 @@
                         <p class="text-xs text-gray-500">تقييم سحب السلف والمستحقات المكتسبة الفعلية وفق أيام وساعات العمل</p>
                     </div>
 
-                    <!-- Filter with Preview Button -->
                     <div class="flex items-center gap-2 w-full sm:w-auto">
-                        <select id="perfEmpSelect" onchange="renderPerformanceAnalytics()" class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none">
-                            <!-- Populated dynamically -->
-                        </select>
+                        <select id="perfEmpSelect" onchange="renderPerformanceAnalytics()" class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none"></select>
                         <button onclick="renderPerformanceAnalytics()" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-sm font-bold hover:bg-purple-700 flex items-center gap-2 shadow-sm">
                             <i class="fa-solid fa-eye"></i> معاينة
                         </button>
                     </div>
                 </div>
 
-                <!-- Performance Dashboard Metrics -->
-                <div id="perfMetricsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <!-- Cards populated via JS -->
-                </div>
-
-                <div id="advanceStatusBanner" class="mt-6 p-4 rounded-xl border text-sm font-semibold flex items-center gap-3">
-                    <!-- Status message rendered here -->
-                </div>
+                <div id="perfMetricsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+                <div id="advanceStatusBanner" class="mt-6 p-4 rounded-xl border text-sm font-semibold flex items-center gap-3"></div>
             </div>
         </section>
 
@@ -282,7 +325,6 @@
                     </div>
                 </div>
 
-                <!-- Action Type Selector Switch -->
                 <div class="mb-6 flex flex-wrap gap-2">
                     <button type="button" onclick="setLogType('attendance')" id="typeBtn-attendance" class="log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-purple bg-glitch-purple text-white shadow-sm">
                         <i class="fa-solid fa-clock pl-1"></i> تسجيل حضور وانصراف
@@ -296,8 +338,7 @@
                 <form id="attendanceForm" onsubmit="handleAttendanceSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">الموظف</label>
-                        <select id="attEmpSelect" required onchange="calculateAttHours()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none">
-                        </select>
+                        <select id="attEmpSelect" required onchange="calculateAttHours()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none"></select>
                     </div>
 
                     <div>
@@ -315,7 +356,6 @@
                         <input type="time" id="attOutTime" required onchange="calculateAttHours()" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none">
                     </div>
 
-                    <!-- Hours Live Math Preview Alert Box -->
                     <div class="md:col-span-2 lg:col-span-4 bg-gray-50 dark:bg-gray-800/80 p-3.5 rounded-xl border border-gray-200 dark:border-glitch-darkBorder flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <i class="fa-solid fa-calculator text-glitch-neon"></i>
@@ -338,8 +378,7 @@
                 <form id="financialForm" onsubmit="handleFinancialSubmit(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 hidden">
                     <div>
                         <label class="block text-xs font-semibold mb-1 text-gray-600 dark:text-gray-400">الموظف</label>
-                        <select id="finEmpSelect" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none">
-                        </select>
+                        <select id="finEmpSelect" required class="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-sm focus:outline-none"></select>
                     </div>
 
                     <div>
@@ -381,7 +420,6 @@
                         <i class="fa-solid fa-list text-glitch-purple"></i> سجل التدوينات والتسجيلات
                     </h2>
 
-                    <!-- Filters: Employee + Type + Date Range + Preview Button -->
                     <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                         <select id="logFilterEmp" onchange="renderLogsTable()" class="px-3 py-1.5 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-glitch-purple">
                             <option value="ALL">جميع الموظفين</option>
@@ -417,9 +455,7 @@
                                 <th class="p-3 text-center">حذف</th>
                             </tr>
                         </thead>
-                        <tbody id="logsTableBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder">
-                            <!-- Populated dynamically -->
-                        </tbody>
+                        <tbody id="logsTableBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder"></tbody>
                     </table>
                 </div>
             </div>
@@ -436,7 +472,6 @@
                         <p class="text-xs text-gray-500">استعلام شامل للحضور والغياب اليومي والساعات والحركات المالية</p>
                     </div>
 
-                    <!-- Comprehensive Filter Bar + PDF Export -->
                     <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
                         <select id="reportEmpSelect" onchange="renderComprehensiveReport()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold">
                             <option value="ALL">جميع الموظفين</option>
@@ -455,7 +490,6 @@
                     </div>
                 </div>
 
-                <!-- Comprehensive Report Results Table -->
                 <div id="comprehensiveReportExportArea" class="overflow-x-auto">
                     <table class="w-full text-right text-sm">
                         <thead class="bg-gray-100 dark:bg-gray-800/60 text-gray-600 dark:text-gray-400 font-bold border-b border-gray-200 dark:border-glitch-darkBorder">
@@ -471,9 +505,7 @@
                                 <th class="p-3">ملاحظات</th>
                             </tr>
                         </thead>
-                        <tbody id="comprehensiveReportBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder">
-                            <!-- Populated dynamically -->
-                        </tbody>
+                        <tbody id="comprehensiveReportBody" class="divide-y divide-gray-100 dark:divide-glitch-darkBorder"></tbody>
                     </table>
                 </div>
             </div>
@@ -481,7 +513,6 @@
 
         <!-- ================= TAB 4: RECEIPT & EMPLOYEE STATEMENT (80mm Thermal) ================= -->
         <section id="tab4" class="tab-content space-y-6 hidden">
-            <!-- Filter & Toolbar -->
             <div class="bg-white dark:bg-glitch-darkCard p-6 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder shadow-xl no-print">
                 <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                     <div>
@@ -492,8 +523,7 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
-                        <select id="receiptEmpSelect" onchange="generateReceipt()" class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
-                        </select>
+                        <select id="receiptEmpSelect" onchange="generateReceipt()" class="px-3.5 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs"></select>
                         <input type="date" id="receiptDateFrom" onchange="generateReceipt()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
                         <span class="text-xs">إلى</span>
                         <input type="date" id="receiptDateTo" onchange="generateReceipt()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs">
@@ -514,10 +544,8 @@
                 </div>
             </div>
 
-            <!-- Receipt Live Visual Preview Container -->
             <div class="flex justify-center my-6">
                 <div id="receipt-print-area" class="receipt-80mm p-4 shadow-2xl border border-gray-300 rounded-lg bg-white text-black">
-                    <!-- Receipt Rendered Dynamically -->
                     <div class="text-center py-8 text-gray-400">
                         الرجاء اختيار الموظف والفترة والضغط على "معاينة الفاتورة"
                     </div>
@@ -533,13 +561,12 @@
                         <i class="fa-solid fa-shield-halved text-xl"></i>
                     </div>
                     <div>
-                        <h2 class="text-lg font-bold">النسخ الاحتياطي وإدارة البيانات المحلية</h2>
+                        <h2 class="text-lg font-bold">النسخ الاحتياطي وإدارة البيانات</h2>
                         <p class="text-xs text-gray-500">حفظ، استرجاع، أو إعادة ضبط بيانات المنظومة بالكامل</p>
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <!-- Export Box -->
                     <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
                         <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-purple dark:text-glitch-neon">
                             <i class="fa-solid fa-download"></i> تصدير النسخة الاحتياطية
@@ -556,7 +583,6 @@
                         </div>
                     </div>
 
-                    <!-- Import Box -->
                     <div class="p-5 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-glitch-darkBorder space-y-3">
                         <h3 class="font-bold text-sm flex items-center gap-2 text-glitch-pink">
                             <i class="fa-solid fa-upload"></i> استرداد النسخة الاحتياطية
@@ -565,9 +591,7 @@
                         
                         <div class="space-y-2">
                             <input type="file" id="importFileInput" accept=".json" class="block w-full text-xs text-gray-500 file:ml-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-glitch-pink file:text-white hover:file:bg-pink-600">
-                            
                             <textarea id="importCodeInput" rows="2" placeholder="أو الصق كود JSON هنا..." class="w-full p-2 text-xs rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-white dark:bg-gray-900 focus:outline-none"></textarea>
-                            
                             <button onclick="restoreBackupData()" class="px-4 py-2 rounded-xl bg-glitch-pink text-white text-xs font-bold hover:bg-pink-600">
                                 <i class="fa-solid fa-rotate-left"></i> بدء الاسترداد
                             </button>
@@ -594,6 +618,24 @@
 
     <!-- Global Application Logic & Calculations Script -->
     <script>
+        /* ================= FIREBASE CONFIGURATION ================= */
+        const firebaseConfig = {
+            apiKey: "AIzaSyBjx_RqrdpEKvLcVEF9rTsixaWzYvoSRUM",
+            authDomain: "glitch-1-1c0c3.firebaseapp.com",
+            databaseURL: "https://glitch-1-1c0c3-default-rtdb.firebaseio.com",
+            projectId: "glitch-1-1c0c3",
+            storageBucket: "glitch-1-1c0c3.firebasestorage.app",
+            messagingSenderId: "875852817371",
+            appId: "1:875852817371:web:8cf793ef0f8642002cbdfe"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const fbAuth = firebase.auth();
+        const fbDb = firebase.database();
+        const CLOUD_DATA_PATH = 'glitch_cafe_data/v1';
+        let cloudSyncRef = null;
+        let isApplyingRemoteUpdate = false;
+
         /* ================= UI NOTIFICATIONS & MODALS ================= */
         let toastTimeout = null;
         function showToast(message, type = 'success') {
@@ -647,6 +689,21 @@
             };
         }
 
+        function updateSyncBadge(status, text) {
+            const badge = document.getElementById('cloudSyncBadge');
+            if (!badge) return;
+            if (status === 'online') {
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30';
+                badge.innerHTML = `<i class="fa-solid fa-cloud-check"></i> ${text || 'متصل ومتزامن'}`;
+            } else if (status === 'syncing') {
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-glitch-neon/15 text-glitch-neon border border-glitch-neon/30';
+                badge.innerHTML = `<i class="fa-solid fa-rotate fa-spin"></i> ${text || 'جاري المزامنة...'}`;
+            } else {
+                badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-500 border border-amber-500/30';
+                badge.innerHTML = `<i class="fa-solid fa-cloud-slash"></i> ${text || 'غير متصل'}`;
+            }
+        }
+
         /* ================= STATE MANAGEMENT ================= */
         const STORAGE_KEY = 'GLITCH_PLAYSTATION_CAFE_DATA_V1';
 
@@ -675,22 +732,140 @@
             logs: getInitialDemoLogs()
         };
 
-        /* ================= INITIALIZATION ================= */
-        window.onload = function() {
-            loadStoredData();
-            initDateDefaults();
+        function refreshAllViews() {
             renderEmployeesTable();
             populateEmpDropdowns();
             renderLogsTable();
             renderPerformanceAnalytics();
             calculateAttHours();
+            if (!document.getElementById('tab3').classList.contains('hidden')) {
+                renderComprehensiveReport();
+            }
+            if (!document.getElementById('tab4').classList.contains('hidden')) {
+                generateReceipt();
+            }
+        }
+
+        /* ================= AUTHENTICATION & REALTIME SYNC ================= */
+        function handleFirebaseLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('authEmailInput').value.trim();
+            const password = document.getElementById('authPasswordInput').value;
+            const errBox = document.getElementById('authErrorBox');
+            const submitBtn = document.getElementById('authSubmitBtn');
+
+            errBox.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>جاري التحقق...</span>';
+
+            fbAuth.signInWithEmailAndPassword(email, password)
+                .then(() => {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>تسجيل الدخول والمزامنة</span>';
+                    showToast('تم تسجيل الدخول وتفعيل المزامنة السحابية');
+                })
+                .catch(err => {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>تسجيل الدخول والمزامنة</span>';
+                    errBox.innerText = 'بيانات الدخول غير صحيحة أو تعذر الاتصال: ' + err.message;
+                    errBox.classList.remove('hidden');
+                });
+        }
+
+        function handleFirebaseLogout() {
+            showConfirmModal('هل تريد تسجيل الخروج من حساب الإدارة على هذا الجهاز؟', () => {
+                if (cloudSyncRef) {
+                    cloudSyncRef.off();
+                    cloudSyncRef = null;
+                }
+                fbAuth.signOut().then(() => {
+                    showToast('تم تسجيل الخروج بنجاح');
+                });
+            });
+        }
+
+        function startCloudRealtimeSync() {
+            if (cloudSyncRef) cloudSyncRef.off();
+            updateSyncBadge('syncing', 'جاري المزامنة...');
+
+            // Monitor connection state
+            fbDb.ref('.info/connected').on('value', (snap) => {
+                if (snap.val() === true) {
+                    updateSyncBadge('online', 'متصل ومتزامن');
+                } else {
+                    updateSyncBadge('offline', 'وضع أوفلاين (محلي)');
+                }
+            });
+
+            cloudSyncRef = fbDb.ref(CLOUD_DATA_PATH);
+            cloudSyncRef.on('value', (snapshot) => {
+                const remoteVal = snapshot.val();
+                if (remoteVal) {
+                    isApplyingRemoteUpdate = true;
+                    appData = {
+                        employees: Array.isArray(remoteVal.employees) ? remoteVal.employees : [],
+                        logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : []
+                    };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+                    refreshAllViews();
+                    isApplyingRemoteUpdate = false;
+                    updateSyncBadge('online', 'متصل ومتزامن');
+                } else {
+                    // First-time cloud initialization from local data
+                    pushDataToCloud();
+                }
+            }, (error) => {
+                console.error('Firebase sync error:', error);
+                updateSyncBadge('offline', 'خطأ في المزامنة');
+            });
+        }
+
+        function pushDataToCloud() {
+            if (!fbAuth.currentUser || isApplyingRemoteUpdate) return;
+            updateSyncBadge('syncing', 'جاري الحفظ...');
+            fbDb.ref(CLOUD_DATA_PATH).set({
+                employees: appData.employees || [],
+                logs: appData.logs || [],
+                updatedAt: Date.now()
+            }).then(() => {
+                updateSyncBadge('online', 'متصل ومتزامن');
+            }).catch((err) => {
+                console.error('Push error:', err);
+                updateSyncBadge('offline', 'محفوظ محلياً');
+            });
+        }
+
+        /* ================= INITIALIZATION ================= */
+        window.onload = function() {
+            loadStoredData();
+            initDateDefaults();
+            refreshAllViews();
+
+            fbAuth.onAuthStateChanged((user) => {
+                const gate = document.getElementById('authGateModal');
+                const logoutBtn = document.getElementById('logoutBtn');
+
+                if (user) {
+                    gate.classList.add('hidden');
+                    logoutBtn.classList.remove('hidden');
+                    startCloudRealtimeSync();
+                } else {
+                    gate.classList.remove('hidden');
+                    logoutBtn.classList.add('hidden');
+                    updateSyncBadge('offline', 'في انتظار الدخول');
+                }
+            });
         };
 
         function loadStoredData() {
             const stored = localStorage.getItem(STORAGE_KEY);
             if (stored) {
                 try {
-                    appData = JSON.parse(stored);
+                    const parsed = JSON.parse(stored);
+                    appData = {
+                        employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+                        logs: Array.isArray(parsed.logs) ? parsed.logs : []
+                    };
                 } catch(e) {
                     console.error("Error loading localStorage", e);
                 }
@@ -702,6 +877,7 @@
         function saveData() {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
             populateEmpDropdowns();
+            pushDataToCloud();
         }
 
         function initDateDefaults() {
@@ -713,17 +889,14 @@
             const todayStr = `${yyyy}-${mm}-${dd}`;
             const firstDayStr = `${yyyy}-${mm}-01`;
 
-            // Tab 2 Filters
             document.getElementById('attDate').value = todayStr;
             document.getElementById('finDate').value = todayStr;
             document.getElementById('logFilterFrom').value = firstDayStr;
             document.getElementById('logFilterTo').value = todayStr;
 
-            // Tab 3 Filters
             document.getElementById('reportDateFrom').value = firstDayStr;
             document.getElementById('reportDateTo').value = todayStr;
 
-            // Tab 4 Filters
             document.getElementById('receiptDateFrom').value = firstDayStr;
             document.getElementById('receiptDateTo').value = todayStr;
         }
@@ -966,7 +1139,7 @@
             }
         }
 
-        /* ================= TAB 2: DAILY LOG LOGIC ================= */
+        /* ================= TAB 2: ATTENDANCE & FINANCIAL LOGS ================= */
         function setLogType(type) {
             const attForm = document.getElementById('attendanceForm');
             const finForm = document.getElementById('financialForm');
@@ -976,14 +1149,24 @@
             if (type === 'attendance') {
                 attForm.classList.remove('hidden');
                 finForm.classList.add('hidden');
-                btnAtt.className = "log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-purple bg-glitch-purple text-white shadow-sm";
-                btnFin.className = "log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300";
+                btnAtt.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-purple bg-glitch-purple text-white shadow-sm';
+                btnFin.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
             } else {
-                attForm.classList.add('hidden');
                 finForm.classList.remove('hidden');
-                btnFin.className = "log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-pink bg-glitch-pink text-white shadow-sm";
-                btnAtt.className = "log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300";
+                attForm.classList.add('hidden');
+                btnFin.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-glitch-pink bg-glitch-pink text-white shadow-sm';
+                btnAtt.className = 'log-type-btn px-4 py-2 rounded-xl text-sm font-bold border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-300';
             }
+        }
+
+        function computeHoursBetween(inTime, outTime) {
+            if (!inTime || !outTime) return 0;
+            const [inH, inM] = inTime.split(':').map(Number);
+            const [outH, outM] = outTime.split(':').map(Number);
+            let startMins = inH * 60 + inM;
+            let endMins = outH * 60 + outM;
+            if (endMins < startMins) endMins += 24 * 60; // Overnight shift support
+            return Math.round(((endMins - startMins) / 60) * 100) / 100;
         }
 
         function calculateAttHours() {
@@ -991,38 +1174,33 @@
             const inTime = document.getElementById('attInTime').value;
             const outTime = document.getElementById('attOutTime').value;
             const display = document.getElementById('calculatedHoursDisplay');
-            const badge = document.getElementById('attMatchStatus');
+            const statusEl = document.getElementById('attMatchStatus');
 
             if (!inTime || !outTime) {
-                display.innerText = "0 ساعة";
-                badge.className = "text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300";
-                badge.innerText = "في انتظار مواعيد العمل";
-                return;
+                display.innerText = '0 ساعة';
+                statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-gray-200 dark:bg-gray-700';
+                statusEl.innerText = 'في انتظار إدخال المواعيد';
+                return 0;
             }
 
-            const [inH, inM] = inTime.split(':').map(Number);
-            const [outH, outM] = outTime.split(':').map(Number);
-
-            let diffMinutes = (outH * 60 + outM) - (inH * 60 + inM);
-            if (diffMinutes < 0) diffMinutes += 24 * 60;
-
-            const hours = (diffMinutes / 60).toFixed(1);
+            const hours = computeHoursBetween(inTime, outTime);
             display.innerText = `${hours} ساعة`;
 
             const emp = appData.employees.find(e => e.id === empId);
             if (emp) {
-                const req = emp.dailyHours;
-                if (Math.abs(hours - req) < 0.2) {
-                    badge.className = "text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-600 dark:text-emerald-400";
-                    badge.innerText = `مطابق للساعات المقررة (${req} س)`;
-                } else if (hours > req) {
-                    badge.className = "text-xs font-bold px-2.5 py-1 rounded-lg bg-glitch-neon/20 text-glitch-neon";
-                    badge.innerText = `ساعات إضافية (+${(hours - req).toFixed(1)} س)`;
+                const diff = Math.round((hours - emp.dailyHours) * 100) / 100;
+                if (diff > 0) {
+                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500';
+                    statusEl.innerText = `إضافي +${diff} ساعة`;
+                } else if (diff < 0) {
+                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-500';
+                    statusEl.innerText = `نقص ${Math.abs(diff)} ساعة`;
                 } else {
-                    badge.className = "text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-500";
-                    badge.innerText = `ساعات ناقصة (-${(req - hours).toFixed(1)} س)`;
+                    statusEl.className = 'text-xs font-bold px-2.5 py-1 rounded-lg bg-glitch-neon/15 text-glitch-neon';
+                    statusEl.innerText = 'مطابق لساعات العمل الأساسية';
                 }
             }
+            return hours;
         }
 
         function handleAttendanceSubmit(e) {
@@ -1032,14 +1210,16 @@
             const inTime = document.getElementById('attInTime').value;
             const outTime = document.getElementById('attOutTime').value;
 
-            const [inH, inM] = inTime.split(':').map(Number);
-            const [outH, outM] = outTime.split(':').map(Number);
-            let diffMinutes = (outH * 60 + outM) - (inH * 60 + inM);
-            if (diffMinutes < 0) diffMinutes += 24 * 60;
-            const hoursWorked = parseFloat((diffMinutes / 60).toFixed(2));
+            if (!empId) {
+                showToast('يرجى إضافة موظف أولاً', 'error');
+                return;
+            }
+
+            const hoursWorked = calculateAttHours();
+            const existingIdx = appData.logs.findIndex(l => l.empId === empId && l.date === date && l.type === 'attendance');
 
             const newLog = {
-                id: 'log_' + Date.now(),
+                id: existingIdx !== -1 ? appData.logs[existingIdx].id : 'log_' + Date.now(),
                 empId,
                 date,
                 type: 'attendance',
@@ -1049,10 +1229,17 @@
                 notes: 'حضور وانصراف'
             };
 
-            appData.logs.push(newLog);
+            if (existingIdx !== -1) {
+                appData.logs[existingIdx] = newLog;
+                showToast('تم تحديث سجل الحضور لهذا اليوم بنجاح');
+            } else {
+                appData.logs.push(newLog);
+                showToast('تم تسجيل الحضور والانصراف بنجاح');
+            }
+
             saveData();
             renderLogsTable();
-            showToast('تم تسجيل الحضور والانصراف بنجاح!');
+            renderPerformanceAnalytics();
         }
 
         function handleFinancialSubmit(e) {
@@ -1061,83 +1248,84 @@
             const type = document.getElementById('finType').value;
             const amount = parseFloat(document.getElementById('finAmount').value);
             const date = document.getElementById('finDate').value;
-            const notes = document.getElementById('finNotes').value.trim() || 'بدون ملاحظات';
+            const notes = document.getElementById('finNotes').value.trim();
 
-            const newLog = {
+            if (!empId) {
+                showToast('يرجى إضافة موظف أولاً', 'error');
+                return;
+            }
+
+            const defaultNoteMap = {
+                bonus: 'بونص / حافز',
+                deduction: 'خصم إداري',
+                advance: 'سلفة نقدية'
+            };
+
+            appData.logs.push({
                 id: 'log_' + Date.now(),
                 empId,
                 date,
                 type,
                 amount,
-                notes
-            };
+                notes: notes || defaultNoteMap[type]
+            });
 
-            appData.logs.push(newLog);
             saveData();
-            renderLogsTable();
             document.getElementById('finAmount').value = '';
             document.getElementById('finNotes').value = '';
-            showToast('تم حفظ الحركة المالية بنجاح!');
+            renderLogsTable();
+            renderPerformanceAnalytics();
+            showToast('تم تسجيل الحركة المالية بنجاح');
         }
 
         function renderLogsTable() {
             const tbody = document.getElementById('logsTableBody');
             const filterEmp = document.getElementById('logFilterEmp').value;
             const filterType = document.getElementById('logFilterType').value;
-            const from = document.getElementById('logFilterFrom').value;
-            const to = document.getElementById('logFilterTo').value;
+            const dateFrom = document.getElementById('logFilterFrom').value;
+            const dateTo = document.getElementById('logFilterTo').value;
 
-            tbody.innerHTML = '';
+            let filtered = appData.logs.filter(l => {
+                if (filterEmp !== 'ALL' && l.empId !== filterEmp) return false;
+                if (filterType !== 'ALL' && l.type !== filterType) return false;
+                if (dateFrom && l.date < dateFrom) return false;
+                if (dateTo && l.date > dateTo) return false;
+                return true;
+            });
 
-            let filtered = appData.logs;
-            if (filterEmp && filterEmp !== 'ALL') {
-                filtered = filtered.filter(l => l.empId === filterEmp);
-            }
-            if (filterType && filterType !== 'ALL') {
-                filtered = filtered.filter(l => l.type === filterType);
-            }
-            if (from) filtered = filtered.filter(l => l.date >= from);
-            if (to) filtered = filtered.filter(l => l.date <= to);
-
-            filtered.sort((a,b) => b.date.localeCompare(a.date));
+            filtered.sort((a, b) => b.date.localeCompare(a.date));
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-gray-400">لا توجد تسجيلات مطابقة لمعايير الفلترة المحددة</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center p-4 text-gray-400">لا توجد سجلات مطابقة للبحث</td></tr>`;
                 return;
             }
 
+            const typeLabels = {
+                attendance: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-glitch-neon/15 text-glitch-neon">حضور وانصراف</span>`,
+                bonus: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-emerald-500/15 text-emerald-500">بونص (+)</span>`,
+                deduction: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-rose-500/15 text-rose-500">خصم (-)</span>`,
+                advance: `<span class="px-2 py-0.5 rounded text-xs font-bold bg-amber-500/15 text-amber-500">سلفة (-)</span>`
+            };
+
+            tbody.innerHTML = '';
             filtered.forEach(log => {
                 const emp = appData.employees.find(e => e.id === log.empId);
-                const empName = emp ? emp.name : 'غير معروف';
-
-                let typeBadge = '';
-                let details = '';
-
-                if (log.type === 'attendance') {
-                    typeBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-purple-500/10 text-glitch-purple dark:text-glitch-neon">حضور</span>`;
-                    details = `${log.inTime} - ${log.outTime} (${log.hoursWorked} ساعة)`;
-                } else if (log.type === 'bonus') {
-                    typeBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-500">بونص (+)</span>`;
-                    details = `+${log.amount} ج.م`;
-                } else if (log.type === 'deduction') {
-                    typeBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-500/10 text-rose-500">خصم (-)</span>`;
-                    details = `-${log.amount} ج.م`;
-                } else if (log.type === 'advance') {
-                    typeBadge = `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-500">سلفة (-)</span>`;
-                    details = `-${log.amount} ج.م`;
-                }
+                const empName = emp ? emp.name : 'موظف محذوف';
+                const detail = log.type === 'attendance'
+                    ? `${log.inTime} → ${log.outTime} (${log.hoursWorked} ساعة)`
+                    : `${Number(log.amount).toLocaleString()} ج.م`;
 
                 const tr = document.createElement('tr');
-                tr.className = "hover:bg-gray-50 dark:hover:bg-gray-800/40";
+                tr.className = 'hover:bg-gray-50 dark:hover:bg-gray-800/40';
                 tr.innerHTML = `
-                    <td class="p-3 font-medium">${log.date}</td>
+                    <td class="p-3 text-xs font-semibold">${log.date}</td>
                     <td class="p-3 font-bold">${empName}</td>
-                    <td class="p-3">${typeBadge}</td>
-                    <td class="p-3 font-semibold">${details}</td>
-                    <td class="p-3 text-gray-500 text-xs">${log.notes}</td>
+                    <td class="p-3">${typeLabels[log.type] || log.type}</td>
+                    <td class="p-3 font-bold text-xs">${detail}</td>
+                    <td class="p-3 text-xs text-gray-500">${log.notes || '-'}</td>
                     <td class="p-3 text-center">
-                        <button onclick="deleteLog('${log.id}')" class="text-red-500 hover:text-red-700 text-sm">
-                            <i class="fa-solid fa-trash-can"></i>
+                        <button onclick="deleteLog('${log.id}')" class="px-2.5 py-1 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white text-xs font-semibold">
+                            <i class="fa-solid fa-trash"></i>
                         </button>
                     </td>
                 `;
@@ -1145,11 +1333,12 @@
             });
         }
 
-        function deleteLog(id) {
-            showConfirmModal('هل تريد حذف هذه الحركة لتلافي خطأ الإدخال؟', () => {
-                appData.logs = appData.logs.filter(l => l.id !== id);
+        function deleteLog(logId) {
+            showConfirmModal('هل أنت متأكد من حذف هذا السجل؟', () => {
+                appData.logs = appData.logs.filter(l => l.id !== logId);
                 saveData();
                 renderLogsTable();
+                renderPerformanceAnalytics();
                 showToast('تم حذف السجل بنجاح');
             });
         }
@@ -1656,7 +1845,7 @@
                         <td>${e ? e.name : ''}</td>
                         <td>${l.type}</td>
                         <td>${l.type === 'attendance' ? l.hoursWorked + 'ساعة' : l.amount}</td>
-                        <td>${l.notes}</td>
+                        <td>${l.notes || ''}</td>
                     </tr>
                 `;
             });
@@ -1704,10 +1893,8 @@
                         if (imported.employees && imported.logs) {
                             appData = imported;
                             saveData();
-                            renderEmployeesTable();
-                            renderLogsTable();
-                            renderPerformanceAnalytics();
-                            showToast('تم استرداد البيانات من الملف بنجاح!');
+                            refreshAllViews();
+                            showToast('تم استرداد البيانات ومزامنتها سحابياً بنجاح!');
                         } else {
                             showToast('ملف غير صالح!', 'error');
                         }
@@ -1722,11 +1909,9 @@
                     if (imported.employees && imported.logs) {
                         appData = imported;
                         saveData();
-                        renderEmployeesTable();
-                        renderLogsTable();
-                        renderPerformanceAnalytics();
+                        refreshAllViews();
                         document.getElementById('importCodeInput').value = '';
-                        showToast('تم استرداد البيانات من الكود بنجاح!');
+                        showToast('تم استرداد البيانات ومزامنتها سحابياً بنجاح!');
                     } else {
                         showToast('كود غير صالح!', 'error');
                     }
@@ -1739,23 +1924,21 @@
         }
 
         function confirmResetAllData() {
-            showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات نهائياً!', () => {
+            showConfirmModal('تنبيه هام جداً: هل أنت متأكد تماماً من مسح كافة البيانات؟ سيتم تصفير الموظفين والسجلات محلياً وعلى السحابة نهائياً!', () => {
                 localStorage.removeItem(STORAGE_KEY);
                 appData = { employees: [], logs: [] };
                 saveData();
-                renderEmployeesTable();
-                renderLogsTable();
-                renderPerformanceAnalytics();
+                refreshAllViews();
                 showToast('تم مسح جميع البيانات بنجاح للبدء من جديد.');
             });
         }
     </script>
-<script>
-  if ("serviceWorker" in navigator) {
-    window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js");
-    });
-  }
-</script>
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker.register("./sw.js");
+            });
+        }
+    </script>
 </body>
 </html>
