@@ -783,58 +783,63 @@
                 });
             });
         }
+function getUserCloudPath() {
+    const user = fbAuth.currentUser;
+    return user ? `users/${user.uid}` : null;
+}
 
-        function startCloudRealtimeSync() {
-            if (cloudSyncRef) cloudSyncRef.off();
-            updateSyncBadge('syncing', 'جاري المزامنة...');
+function startCloudRealtimeSync() {
+    if (cloudSyncRef) cloudSyncRef.off();
+    const userPath = getUserCloudPath();
+    if (!userPath) return;
 
-            // Monitor connection state
-            fbDb.ref('.info/connected').on('value', (snap) => {
-                if (snap.val() === true) {
-                    updateSyncBadge('online', 'متصل ومتزامن');
-                } else {
-                    updateSyncBadge('offline', 'وضع أوفلاين (محلي)');
-                }
-            });
+    updateSyncBadge('syncing', 'جاري المزامنة...');
 
-            cloudSyncRef = fbDb.ref(CLOUD_DATA_PATH);
-            cloudSyncRef.on('value', (snapshot) => {
-                const remoteVal = snapshot.val();
-                if (remoteVal) {
-                    isApplyingRemoteUpdate = true;
-                    appData = {
-                        employees: Array.isArray(remoteVal.employees) ? remoteVal.employees : [],
-                        logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : []
-                    };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-                    refreshAllViews();
-                    isApplyingRemoteUpdate = false;
-                    updateSyncBadge('online', 'متصل ومتزامن');
-                } else {
-                    // First-time cloud initialization from local data
-                    pushDataToCloud();
-                }
-            }, (error) => {
-                console.error('Firebase sync error:', error);
-                updateSyncBadge('offline', 'خطأ في المزامنة');
-            });
+    fbDb.ref('.info/connected').on('value', (snap) => {
+        if (snap.val() === true) {
+            updateSyncBadge('online', 'متصل ومتزامن');
+        } else {
+            updateSyncBadge('offline', 'وضع أوفلاين (محلي)');
         }
+    });
 
-        function pushDataToCloud() {
-            if (!fbAuth.currentUser || isApplyingRemoteUpdate) return;
-            updateSyncBadge('syncing', 'جاري الحفظ...');
-            fbDb.ref(CLOUD_DATA_PATH).set({
-                employees: appData.employees || [],
-                logs: appData.logs || [],
-                updatedAt: Date.now()
-            }).then(() => {
-                updateSyncBadge('online', 'متصل ومتزامن');
-            }).catch((err) => {
-                console.error('Push error:', err);
-                updateSyncBadge('offline', 'محفوظ محلياً');
-            });
+    cloudSyncRef = fbDb.ref(userPath);
+    cloudSyncRef.on('value', (snapshot) => {
+        const remoteVal = snapshot.val();
+        if (remoteVal) {
+            isApplyingRemoteUpdate = true;
+            appData = {
+                employees: Array.isArray(remoteVal.employees) ? remoteVal.employees : [],
+                logs: Array.isArray(remoteVal.logs) ? remoteVal.logs : []
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            refreshAllViews();
+            isApplyingRemoteUpdate = false;
+            updateSyncBadge('online', 'متصل ومتزامن');
+        } else {
+            pushDataToCloud();
         }
+    }, (error) => {
+        console.error('Firebase sync error:', error);
+        updateSyncBadge('offline', 'خطأ في المزامنة');
+    });
+}
 
+function pushDataToCloud() {
+    const userPath = getUserCloudPath();
+    if (!userPath || isApplyingRemoteUpdate) return;
+    updateSyncBadge('syncing', 'جاري الحفظ...');
+    fbDb.ref(userPath).set({
+        employees: appData.employees || [],
+        logs: appData.logs || [],
+        updatedAt: Date.now()
+    }).then(() => {
+        updateSyncBadge('online', 'متصل ومتزامن');
+    }).catch((err) => {
+        console.error('Push error:', err);
+        updateSyncBadge('offline', 'محفوظ محلياً');
+    });
+}
         /* ================= INITIALIZATION ================= */
         window.onload = function() {
             loadStoredData();
