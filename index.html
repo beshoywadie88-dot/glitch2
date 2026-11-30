@@ -332,7 +332,7 @@
                     </div>
                 </div>
 
-                <!-- Printed Period Header (shown on screen subtly & clearly in PDF) -->
+                <!-- Printed Period Header -->
                 <div id="payrollPeriodInfoBar" class="mb-4 px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-gray-800/70 border border-gray-200 dark:border-glitch-darkBorder flex flex-wrap justify-between items-center text-xs font-bold text-gray-600 dark:text-gray-300"></div>
 
                 <!-- Summary Cards -->
@@ -1246,7 +1246,6 @@
                 `;
             }
 
-            // Active employees: those who have any log in the filtered period, or all employees if no logs exist in that range
             const activeEmpIdsInRange = new Set(
                 appData.logs
                     .filter(l => l.date >= dateFrom && l.date <= dateTo)
@@ -1257,17 +1256,7 @@
                 ? appData.employees.filter(e => activeEmpIdsInRange.has(e.id))
                 : appData.employees;
 
-            // Total monthly salaries of active employees
             const activeMonthlySalariesTotal = activeEmployees.reduce((sum, emp) => sum + Number(emp.salary || 0), 0);
-
-            // Baseline (prorated) salary for the selected period based on 30-day month
-            const periodBaselineTotal = activeEmployees.reduce((sum, emp) => {
-                return sum + (Number(emp.salary || 0) / 30) * daysCount;
-            }, 0);
-
-            let totalPayableInPeriod = 0;
-            let totalAdditions = 0;
-            let totalReductions = 0;
 
             let sumMonthlySalaries = 0;
             let sumAllBonuses = 0;
@@ -1312,7 +1301,6 @@
                 const allowedOffDays = Math.min(absentDays, offDaysQuota);
                 const unpaidAbsentDays = Math.max(0, absentDays - allowedOffDays);
 
-                const empPeriodBase = (workedDays + allowedOffDays) * dailyRate;
                 const overtimeVal = overtimeHours * hourlyRate;
                 const deficitVal = deficitHours * hourlyRate;
                 const absentDedVal = unpaidAbsentDays * dailyRate;
@@ -1321,16 +1309,10 @@
                 const empTotalDeductions = deficitVal + absentDedVal + manualDeduction;
                 const empTotalAdvances = manualAdvance;
 
-                const empAdditions = empTotalBonus;
-                const empReductions = empTotalDeductions + empTotalAdvances;
-                const empNetPayable = Math.max(0, empPeriodBase + empAdditions - empReductions);
-
-                totalAdditions += empAdditions;
-                totalReductions += empReductions;
-                totalPayableInPeriod += empNetPayable;
+                // Full base salary + bonuses - deductions - advances (absence is already inside deductions)
+                const empNetPayable = Math.max(0, salary + empTotalBonus - empTotalDeductions - empTotalAdvances);
 
                 const rSalary = Math.round(salary);
-                const rPeriodBase = Math.round(empPeriodBase);
                 const rBonus = Math.round(empTotalBonus);
                 const rDeduction = Math.round(empTotalDeductions);
                 const rAdvance = Math.round(empTotalAdvances);
@@ -1346,10 +1328,7 @@
                     <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40 transition">
                         <td class="p-3 font-bold text-gray-400">${idx + 1}</td>
                         <td class="p-3 font-bold text-glitch-purple dark:text-glitch-neon">${emp.name}</td>
-                        <td class="p-3 font-bold">
-                            <div>${rSalary.toLocaleString()} ج.م</div>
-                            <div class="text-[11px] font-normal text-gray-400">أساس الفترة (${workedDays + allowedOffDays} يوم): ${rPeriodBase.toLocaleString()} ج.م</div>
-                        </td>
+                        <td class="p-3 font-bold">${rSalary.toLocaleString()} ج.م</td>
                         <td class="p-3 font-bold text-emerald-500">${rBonus > 0 ? '+' + rBonus.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
                         <td class="p-3 font-bold text-rose-500">${rDeduction > 0 ? '-' + rDeduction.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
                         <td class="p-3 font-bold text-amber-500">${rAdvance > 0 ? '-' + rAdvance.toLocaleString() + ' ج.م' : '0 ج.م'}</td>
@@ -1375,29 +1354,28 @@
 
             const roundedActiveMonthly = Math.round(activeMonthlySalariesTotal);
             const roundedPayable = sumAllNetRemaining;
-            const roundedBaseline = Math.round(periodBaselineTotal);
-            const netDiff = roundedPayable - roundedBaseline;
-            const ratePercent = roundedBaseline > 0 ? ((netDiff / roundedBaseline) * 100) : 0;
+            const netDiff = roundedPayable - roundedActiveMonthly;
+            const ratePercent = roundedActiveMonthly > 0 ? ((netDiff / roundedActiveMonthly) * 100) : 0;
 
             container.innerHTML = `
                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (شهري)</span>
+                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (الأساسي)</span>
                     <p class="text-xl font-black text-glitch-purple dark:text-glitch-neon mt-1">${roundedActiveMonthly.toLocaleString()} ج.م</p>
                     <span class="text-[11px] text-gray-400 mt-1 block">عدد الموظفين الشغالين: ${activeEmployees.length} من ${appData.employees.length}</span>
                 </div>
 
                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">إجمالي المرتبات المستحق دفعها خلال الفترة</span>
+                    <span class="text-xs text-gray-500">إجمالي المرتبات المستحق دفعها (الباقي)</span>
                     <p class="text-xl font-black text-emerald-500 mt-1">${roundedPayable.toLocaleString()} ج.م</p>
                     <span class="text-[11px] text-gray-400 mt-1 block">للفترة (${dateFrom} إلى ${dateTo} - ${daysCount} يوم)</span>
                 </div>
 
                 <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
-                    <span class="text-xs text-gray-500">معدل الزيادة والنقص (مقابل أساس الفترة)</span>
+                    <span class="text-xs text-gray-500">معدل الزيادة والنقص (مقابل المرتب الأساسي)</span>
                     <p class="text-xl font-black ${netDiff >= 0 ? 'text-emerald-500' : 'text-rose-500'} mt-1" dir="ltr">
                         ${netDiff >= 0 ? '+' : ''}${netDiff.toLocaleString()} ج.م (${ratePercent >= 0 ? '+' : ''}${ratePercent.toFixed(1)}%)
                     </p>
-                    <span class="text-[11px] text-gray-400 mt-1 block">أساس الفترة النسبي: ${roundedBaseline.toLocaleString()} ج.م</span>
+                    <span class="text-[11px] text-gray-400 mt-1 block">إجمالي المرتبات الأساسية: ${roundedActiveMonthly.toLocaleString()} ج.م</span>
                 </div>
             `;
 
@@ -1413,7 +1391,7 @@
                     <i class="fa-solid ${netDiff >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'} text-xl"></i>
                     <div>
                         <p class="font-bold">ملخص حركة المرتبات خلال الفترة المحددة</p>
-                        <p class="text-xs opacity-85">الزيادات (إضافي + بونص): +${sumAllBonuses.toLocaleString()} ج.م | الاستقطاعات (غياب + نقص + خصم + سلف): -${(sumAllDeductions + sumAllAdvances).toLocaleString()} ج.م</p>
+                        <p class="text-xs opacity-85">الزيادات (إضافي + بونص): +${sumAllBonuses.toLocaleString()} ج.م | الاستقطاعات (غياب + نقص + خصم): -${sumAllDeductions.toLocaleString()} ج.م | السلف: -${sumAllAdvances.toLocaleString()} ج.م</p>
                     </div>
                 </div>
                 <div class="text-xs font-black px-3 py-1.5 rounded-lg bg-black/5 dark:bg-white/5">
