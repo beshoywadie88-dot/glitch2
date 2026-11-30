@@ -310,6 +310,31 @@
                 <div id="perfMetricsContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
                 <div id="advanceStatusBanner" class="mt-6 p-4 rounded-xl border text-sm font-semibold flex items-center gap-3"></div>
             </div>
+
+            <!-- NEW SECTION: PAYROLL VALUE ANALYTICS -->
+            <div class="bg-white dark:bg-glitch-darkCard p-6 rounded-2xl border border-gray-200 dark:border-glitch-darkBorder shadow-xl">
+                <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 mb-6 border-b border-gray-100 dark:border-glitch-darkBorder pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold flex items-center gap-2">
+                            <i class="fa-solid fa-money-bill-trend-up text-emerald-500"></i> تحليل قيمة المرتبات
+                        </h2>
+                        <p class="text-xs text-gray-500">مقارنة مرتبات الموظفين الشغالين بالمرتبات المستحقة خلال الفترة المفلترة ومعدل الزيادة والنقص</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                        <span class="text-xs font-semibold text-gray-500">من</span>
+                        <input type="date" id="payrollDateFrom" onchange="renderPayrollAnalytics()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-glitch-purple">
+                        <span class="text-xs font-semibold text-gray-500">إلى</span>
+                        <input type="date" id="payrollDateTo" onchange="renderPayrollAnalytics()" class="px-3 py-2 rounded-xl border border-gray-300 dark:border-glitch-darkBorder bg-gray-50 dark:bg-gray-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-glitch-purple">
+                        <button onclick="renderPayrollAnalytics()" class="px-4 py-2 rounded-xl bg-glitch-purple text-white text-xs font-bold hover:bg-purple-700 flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-calculator"></i> معاينة التحليل
+                        </button>
+                    </div>
+                </div>
+
+                <div id="payrollMetricsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                <div id="payrollRateBanner" class="mt-5 p-4 rounded-xl border text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3"></div>
+            </div>
         </section>
 
         <!-- ================= TAB 2: DAILY LOG & TRANSACTIONS ================= -->
@@ -737,6 +762,7 @@
             populateEmpDropdowns();
             renderLogsTable();
             renderPerformanceAnalytics();
+            renderPayrollAnalytics();
             calculateAttHours();
             if (!document.getElementById('tab3').classList.contains('hidden')) {
                 renderComprehensiveReport();
@@ -889,6 +915,9 @@
             const todayStr = `${yyyy}-${mm}-${dd}`;
             const firstDayStr = `${yyyy}-${mm}-01`;
 
+            document.getElementById('payrollDateFrom').value = firstDayStr;
+            document.getElementById('payrollDateTo').value = todayStr;
+
             document.getElementById('attDate').value = todayStr;
             document.getElementById('finDate').value = todayStr;
             document.getElementById('logFilterFrom').value = firstDayStr;
@@ -931,7 +960,10 @@
             activeBtn.classList.add('bg-glitch-purple', 'text-white', 'shadow-md', 'shadow-glitch-purple/20');
             activeBtn.classList.remove('text-gray-600', 'dark:text-gray-300');
 
-            if (tabId === 'tab1') renderPerformanceAnalytics();
+            if (tabId === 'tab1') {
+                renderPerformanceAnalytics();
+                renderPayrollAnalytics();
+            }
             if (tabId === 'tab2') renderLogsTable();
             if (tabId === 'tab3') renderComprehensiveReport();
             if (tabId === 'tab4') generateReceipt();
@@ -968,6 +1000,7 @@
             resetEmployeeForm();
             renderEmployeesTable();
             renderPerformanceAnalytics();
+            renderPayrollAnalytics();
         }
 
         function resetEmployeeForm() {
@@ -1029,6 +1062,7 @@
                 saveData();
                 renderEmployeesTable();
                 renderPerformanceAnalytics();
+                renderPayrollAnalytics();
                 showToast('تم حذف الموظف وسجلاته');
             });
         }
@@ -1139,6 +1173,161 @@
             }
         }
 
+        /* ================= PAYROLL VALUE ANALYTICS ================= */
+        function renderPayrollAnalytics() {
+            const container = document.getElementById('payrollMetricsContainer');
+            const banner = document.getElementById('payrollRateBanner');
+            if (!container || !banner) return;
+
+            const dateFrom = document.getElementById('payrollDateFrom')?.value;
+            const dateTo = document.getElementById('payrollDateTo')?.value;
+
+            if (!appData.employees || appData.employees.length === 0) {
+                container.innerHTML = `<p class="col-span-3 text-center text-gray-400 py-4">لا يوجد موظفون مسجلون لتحليل المرتبات</p>`;
+                banner.className = 'hidden';
+                return;
+            }
+
+            if (!dateFrom || !dateTo || dateFrom > dateTo) {
+                container.innerHTML = `<p class="col-span-3 text-center text-rose-400 py-4">يرجى اختيار فترة زمنية صحيحة (من - إلى)</p>`;
+                banner.className = 'hidden';
+                return;
+            }
+
+            const startDate = new Date(dateFrom + 'T00:00:00');
+            const endDate = new Date(dateTo + 'T00:00:00');
+            const datesList = [];
+
+            for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+                const yyyy = d.getFullYear();
+                const mm = String(d.getMonth() + 1).padStart(2, '0');
+                const dd = String(d.getDate()).padStart(2, '0');
+                datesList.push(`${yyyy}-${mm}-${dd}`);
+            }
+
+            const daysCount = datesList.length;
+
+            // Active employees: those who have any log in the filtered period, or all employees if no logs exist in that range
+            const activeEmpIdsInRange = new Set(
+                appData.logs
+                    .filter(l => l.date >= dateFrom && l.date <= dateTo)
+                    .map(l => l.empId)
+            );
+
+            const activeEmployees = activeEmpIdsInRange.size > 0
+                ? appData.employees.filter(e => activeEmpIdsInRange.has(e.id))
+                : appData.employees;
+
+            // Total monthly salaries of active employees
+            const activeMonthlySalariesTotal = activeEmployees.reduce((sum, emp) => sum + Number(emp.salary || 0), 0);
+
+            // Baseline (prorated) salary for the selected period based on 30-day month
+            const periodBaselineTotal = activeEmployees.reduce((sum, emp) => {
+                return sum + (Number(emp.salary || 0) / 30) * daysCount;
+            }, 0);
+
+            let totalPayableInPeriod = 0;
+            let totalAdditions = 0;
+            let totalReductions = 0;
+
+            activeEmployees.forEach(emp => {
+                const salary = Number(emp.salary || 0);
+                const dailyHours = Number(emp.dailyHours || 8);
+                const offDaysQuota = Number(emp.offDays || 0);
+                const dailyRate = salary / 30;
+                const hourlyRate = salary / (30 * dailyHours);
+
+                let workedDays = 0;
+                let overtimeHours = 0;
+                let deficitHours = 0;
+                let manualBonus = 0;
+                let manualDeduction = 0;
+                let manualAdvance = 0;
+
+                datesList.forEach(dStr => {
+                    const dayLogs = appData.logs.filter(l => l.empId === emp.id && l.date === dStr);
+                    const attLog = dayLogs.find(l => l.type === 'attendance');
+
+                    manualBonus += dayLogs.filter(l => l.type === 'bonus').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    manualDeduction += dayLogs.filter(l => l.type === 'deduction').reduce((s, l) => s + Number(l.amount || 0), 0);
+                    manualAdvance += dayLogs.filter(l => l.type === 'advance').reduce((s, l) => s + Number(l.amount || 0), 0);
+
+                    if (attLog) {
+                        workedDays++;
+                        const hrs = Number(attLog.hoursWorked || 0);
+                        const diff = hrs - dailyHours;
+                        if (diff > 0) overtimeHours += diff;
+                        else if (diff < 0) deficitHours += Math.abs(diff);
+                    }
+                });
+
+                const absentDays = Math.max(0, daysCount - workedDays);
+                const allowedOffDays = Math.min(absentDays, offDaysQuota);
+                const unpaidAbsentDays = Math.max(0, absentDays - allowedOffDays);
+
+                const empPeriodBase = (workedDays + allowedOffDays) * dailyRate;
+                const overtimeVal = overtimeHours * hourlyRate;
+                const deficitVal = deficitHours * hourlyRate;
+                const absentDedVal = unpaidAbsentDays * dailyRate;
+
+                const empAdditions = overtimeVal + manualBonus;
+                const empReductions = deficitVal + absentDedVal + manualDeduction + manualAdvance;
+                const empNetPayable = Math.max(0, empPeriodBase + empAdditions - empReductions);
+
+                totalAdditions += empAdditions;
+                totalReductions += empReductions;
+                totalPayableInPeriod += empNetPayable;
+            });
+
+            const roundedActiveMonthly = Math.round(activeMonthlySalariesTotal);
+            const roundedPayable = Math.round(totalPayableInPeriod);
+            const roundedBaseline = Math.round(periodBaselineTotal);
+            const netDiff = roundedPayable - roundedBaseline;
+            const ratePercent = roundedBaseline > 0 ? ((netDiff / roundedBaseline) * 100) : 0;
+
+            container.innerHTML = `
+                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
+                    <span class="text-xs text-gray-500">إجمالي مرتبات الموظفين الشغالين (شهري)</span>
+                    <p class="text-xl font-black text-glitch-purple dark:text-glitch-neon mt-1">${roundedActiveMonthly.toLocaleString()} ج.م</p>
+                    <span class="text-[11px] text-gray-400 mt-1 block">عدد الموظفين الشغالين: ${activeEmployees.length} من ${appData.employees.length}</span>
+                </div>
+
+                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
+                    <span class="text-xs text-gray-500">إجمالي المرتبات المستحق دفعها خلال الفترة</span>
+                    <p class="text-xl font-black text-emerald-500 mt-1">${roundedPayable.toLocaleString()} ج.م</p>
+                    <span class="text-[11px] text-gray-400 mt-1 block">للفترة (${dateFrom} إلى ${dateTo} - ${daysCount} يوم)</span>
+                </div>
+
+                <div class="bg-gray-50 dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-glitch-darkBorder">
+                    <span class="text-xs text-gray-500">معدل الزيادة والنقص (مقابل أساس الفترة)</span>
+                    <p class="text-xl font-black ${netDiff >= 0 ? 'text-emerald-500' : 'text-rose-500'} mt-1" dir="ltr">
+                        ${netDiff >= 0 ? '+' : ''}${netDiff.toLocaleString()} ج.م (${ratePercent >= 0 ? '+' : ''}${ratePercent.toFixed(1)}%)
+                    </p>
+                    <span class="text-[11px] text-gray-400 mt-1 block">أساس الفترة النسبي: ${roundedBaseline.toLocaleString()} ج.م</span>
+                </div>
+            `;
+
+            banner.classList.remove('hidden');
+            if (netDiff >= 0) {
+                banner.className = "mt-5 p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+            } else {
+                banner.className = "mt-5 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-400 text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3";
+            }
+
+            banner.innerHTML = `
+                <div class="flex items-center gap-3">
+                    <i class="fa-solid ${netDiff >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'} text-xl"></i>
+                    <div>
+                        <p class="font-bold">ملخص حركة المرتبات خلال الفترة المحددة</p>
+                        <p class="text-xs opacity-85">الزيادات (إضافي + بونص): +${Math.round(totalAdditions).toLocaleString()} ج.م | الاستقطاعات (غياب + نقص + خصم + سلف): -${Math.round(totalReductions).toLocaleString()} ج.م</p>
+                    </div>
+                </div>
+                <div class="text-xs font-black px-3 py-1.5 rounded-lg bg-black/5 dark:bg-white/5">
+                    صافي التغير: ${netDiff >= 0 ? 'زيادة' : 'نقص'} ${Math.abs(netDiff).toLocaleString()} ج.م (${Math.abs(ratePercent).toFixed(1)}%)
+                </div>
+            `;
+        }
+
         /* ================= TAB 2: ATTENDANCE & FINANCIAL LOGS ================= */
         function setLogType(type) {
             const attForm = document.getElementById('attendanceForm');
@@ -1240,6 +1429,7 @@
             saveData();
             renderLogsTable();
             renderPerformanceAnalytics();
+            renderPayrollAnalytics();
         }
 
         function handleFinancialSubmit(e) {
@@ -1275,6 +1465,7 @@
             document.getElementById('finNotes').value = '';
             renderLogsTable();
             renderPerformanceAnalytics();
+            renderPayrollAnalytics();
             showToast('تم تسجيل الحركة المالية بنجاح');
         }
 
@@ -1339,6 +1530,7 @@
                 saveData();
                 renderLogsTable();
                 renderPerformanceAnalytics();
+                renderPayrollAnalytics();
                 showToast('تم حذف السجل بنجاح');
             });
         }
